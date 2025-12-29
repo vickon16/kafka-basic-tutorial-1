@@ -1,0 +1,151 @@
+version: "3.8"
+
+services:
+  kafka-broker-1:
+    image: apache/kafka:4.1.1
+    container_name: kafka-broker-1
+    hostname: kafka-broker-1
+    ports:
+      - "9094:9094" # Exposing EXTERNAL listener port for local development
+    volumes:
+      - kafka1-data:/var/lib/kafka/data
+    
+    environment:
+      KAFKA_NODE_ID: 1 # Unique identifier for each broker
+      KAFKA_KRAFT_CLUSTER_ID: "my-kraft-cluster-id" # Unique identifier for the KRaft cluster
+      KAFKA_PROCESS_ROLES: broker,controller
+
+      # Define listeners for broker, controller, and external access. In our application, we will use EXTERNAL listener.
+      KAFKA_LISTENERS: >
+        PLAINTEXT://0.0.0.0:9092,
+        CONTROLLER://0.0.0.0:9093,
+        EXTERNAL://0.0.0.0:9094
+      
+      # Advertised listeners for clients to connect. EXTERNAL listener uses localhost for local development.
+      KAFKA_ADVERTISED_LISTENERS: >
+        PLAINTEXT://kafka-broker-1:9092,
+        EXTERNAL://localhost:9094
+
+      KAFKA_CONTROLLER_QUORUM_VOTERS: >
+        1@kafka-broker-1:9093,
+        2@kafka-broker-2:9093,
+        3@kafka-broker-3:9093
+
+      # Map listeners to security protocols. PLAINTEXT for no encryption. In production, consider using SSL. To learn more, visit: https://kafka.apache.org/documentation/#security_configuring_ssl
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: >
+        PLAINTEXT:PLAINTEXT,
+        CONTROLLER:PLAINTEXT,
+        EXTERNAL:PLAINTEXT 
+
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+
+    networks:
+      - kafka-network
+
+  kafka-broker-2:
+    image: apache/kafka:4.1.1
+    container_name: kafka-broker-2
+    hostname: kafka-broker-2
+    ports:
+      - "9095:9095"
+    volumes:
+      - kafka2-data:/var/lib/kafka/data
+    
+    environment:
+      KAFKA_NODE_ID: 2 # Unique identifier for each broker
+      KAFKA_KRAFT_CLUSTER_ID: "my-kraft-cluster-id" # Unique identifier for the KRaft cluster
+      KAFKA_PROCESS_ROLES: broker,controller
+
+      KAFKA_LISTENERS: >
+        PLAINTEXT://0.0.0.0:9092,
+        CONTROLLER://0.0.0.0:9093,
+        EXTERNAL://0.0.0.0:9095 
+      
+      KAFKA_ADVERTISED_LISTENERS: >
+        PLAINTEXT://kafka-broker-2:9092,
+        EXTERNAL://localhost:9095
+
+      KAFKA_CONTROLLER_QUORUM_VOTERS: >
+        1@kafka-broker-1:9093,
+        2@kafka-broker-2:9093,
+        3@kafka-broker-3:9093
+
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: >
+        PLAINTEXT:PLAINTEXT,
+        CONTROLLER:PLAINTEXT,
+        EXTERNAL:PLAINTEXT 
+
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+
+    networks:
+      - kafka-network
+
+  kafka-broker-3:
+    image: apache/kafka:4.1.1
+    container_name: kafka-broker-3
+    hostname: kafka-broker-3
+    ports:
+      - "9096:9096"
+    volumes:
+      - kafka3-data:/var/lib/kafka/data
+    
+    environment:
+      KAFKA_NODE_ID: 3 # Unique identifier for each broker
+      KAFKA_KRAFT_CLUSTER_ID: "my-kraft-cluster-id" # Unique identifier for the KRaft cluster
+      KAFKA_PROCESS_ROLES: broker,controller
+
+      KAFKA_LISTENERS: >
+        PLAINTEXT://0.0.0.0:9092,
+        CONTROLLER://0.0.0.0:9093,
+        EXTERNAL://0.0.0.0:9096
+      
+      KAFKA_ADVERTISED_LISTENERS: >
+        PLAINTEXT://kafka-broker-3:9092,
+        EXTERNAL://localhost:9096
+
+      KAFKA_CONTROLLER_QUORUM_VOTERS: >
+        1@kafka-broker-1:9093,
+        2@kafka-broker-2:9093,
+        3@kafka-broker-3:9093
+
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: >
+        PLAINTEXT:PLAINTEXT,
+        CONTROLLER:PLAINTEXT,
+        EXTERNAL:PLAINTEXT 
+
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+
+    networks:
+      - kafka-network
+
+ 
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    ports:
+      - "8080:8080"
+    depends_on:
+      - kafka-broker-1
+      - kafka-broker-2
+      - kafka-broker-3
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local-cluster
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-broker-1:9092,kafka-broker-2:9092,kafka-broker-3:9092
+    networks:
+      - kafka-network
+
+volumes:
+  kafka1-data:
+  kafka2-data:
+  kafka3-data:
+
+networks:
+  kafka-network:
+    driver: bridge
